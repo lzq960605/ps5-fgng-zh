@@ -22,8 +22,8 @@
 /* page 3's rows as menu.inc's mx_build_rows makes them, from a sample list */
 static void xml_samples(bool empty)
 {
-    static const char *const ONOFF[4] = {"OFF", "ON", "", ""};
-    static const char *const NA[4] = {"UNAVAILABLE", "", "", ""};
+    static const char *const ONOFF[4] = {"关", "开", "", ""};
+    static const char *const NA[4] = {"不可用", "", "", ""};
     static const char *const NONE[4] = {"", "", "", ""};
     int r = 0;
     auto row = [&](const char *icon, const char *label, int n, const char *const *vals, const char *help, bool info) {
@@ -33,24 +33,24 @@ static void xml_samples(bool empty)
             it.vals[j] = j < 4 ? vals[j] : "";
     };
     if (empty)
-        row("◈", "No XML patches found", 0, NONE,
-            "Put .xml files in /data/ps5-fg/patches/ (or use the PS\nPatch System's file), then launch the game again.",
+        row("◈", "未找到 XML 补丁", 0, NONE,
+            "把 .xml 放进 /data/ps5-fg/patches/（或使用 PS\nPatch System 的文件），然后重新启动游戏。",
             true);
     else
     {
         row("◈", "AP8 - Native 60 - PSSR 35% - 432p output target", 2, ONOFF,
-            "From xml_prospero/PPSA38500.xml.\nApplied at this launch.", false);
+            "来自 xml_prospero/PPSA38500.xml。\n本次启动已应用。", false);
         row("◈", "Full refresh (60 Hz: 60 cap, 120 Hz: uncapped)", 2, ONOFF,
-            "Untested. Flip rate 0 instead of 1: caps at the screen...\nSwitched on: applies at the next launch.", false);
+            "未测试。翻转率用 0 而非 1：锁定在屏幕刷新……\n已开启：下次启动生效。", false);
         row("◈", "PSSR off", 2, ONOFF,
-            "From xml_prospero/PPSA38500.xml.\nNot applied at this launch: line 1 (0x9367550) would ...", false);
+            "来自 xml_prospero/PPSA38500.xml。\n本次启动未应用：第 1 行 (0x9367550) 会……", false);
         row("◈", "Old camera distance", 1, NA,
-            "From ps5-fg-patches/camera.xml.\nCannot be used: made for version 01.000.000 (this is ...", false);
-        row("◈", "Brighter nights", 2, ONOFF, "Lifts the night ambient a little.\nOff. ON applies it at the next launch.",
+            "来自 ps5-fg-patches/camera.xml。\n无法使用：它是为版本 01.000.000 制作的（当前是……", false);
+        row("◈", "Brighter nights", 2, ONOFF, "把夜晚环境光稍微提亮。\n已关闭。开启后下次启动生效。",
             false);
         row("◈", "Motion blur off", 2, ONOFF,
-            "From xml_prospero/PPSA38500.xml.\nNot applied at this launch: line 1 (0x4467792) overlaps...", false);
-        row("↻", "More patches", 0, NONE, "The next patches in the list.\nCircle goes back.", false);
+            "来自 xml_prospero/PPSA38500.xml。\n本次启动未应用：第 1 行 (0x4467792) 与……重叠", false);
+        row("↻", "更多补丁", 0, NONE, "列表中的下一批补丁。\n○ 返回。", false);
     }
     g_md_xcount = r;
 }
@@ -63,28 +63,28 @@ static void page_samples(const int *v, bool hdr, int out_now, int render_top)
     s.hdr = hdr;
     /* the built-in presets as menu.inc's mp_builtin makes them (V0.10 TEST 5K): a Pro has QUALITY, a base PS5 not */
     const bool pro = getenv("MD_PRO") != nullptr;
-    static const char *const NAMES_PRO[] = {"AUTO", "QUALITY", "BALANCED", "PERFORMANCE", "NIGHT DRIVE", "CUSTOM"};
-    static const char *const NAMES_BASE[] = {"AUTO", "BALANCED", "PERFORMANCE", "NIGHT DRIVE", "CUSTOM"};
+    static const char *const NAMES_PRO[] = {"自动", "画质", "均衡", "性能", "NIGHT DRIVE", "自定义"};
+    static const char *const NAMES_BASE[] = {"自动", "均衡", "性能", "NIGHT DRIVE", "自定义"};
     const int np = pro ? 5 : 4;
     s.npresets = np;
     for (int k = 0; k <= np; k++)
         s.preset_names[k] = pro ? NAMES_PRO[k] : NAMES_BASE[k];
     static const char *const HELP_PRO[] = {
-        "Recommended for this PS5 Pro and its 120 Hz screen:\nSets 40→120 · MOTION · sharp LOW · blur OFF",
-        "Best picture: PRO graphics, PSSR NATIVE (next launch):\nSets 30→60 · MOTION · sharp MED · color CINEMA · blur OFF",
-        "PS5 PRO graphics, PSSR 35% (next launch):\nSets 40→120 · MOTION · sharp LOW · blur OFF",
-        "Most headroom: PS5 graphics, PSSR 35% (next launch):\nSets 40→120 · FSR3 · sharp OFF · blur OFF",
-        "Yours, from /data/ps5-fg/presets/night-drive.txt:\nSets FSR3 · sharp MED · color CINEMA",
-        "Your own mix. Left / right picks a preset (presets\nleave the overlay, skip intro and XML patches alone)."};
+        "推荐用于 PS5 Pro，120Hz 屏幕：\n设置 40→120 · 动态矢量 · 锐度 低 · 模糊 关",
+        "最佳画质：Pro 画质 + PSSR 原生（下次启动）：\n设置 30→60 · 动态矢量 · 锐度 中 · 色彩 电影 · 模糊 关",
+        "PS5 PRO 画质 + PSSR 35%（下次启动）：\n设置 40→120 · 动态矢量 · 锐度 低 · 模糊 关",
+        "最省 GPU：PS5 画质 + PSSR 35%（下次启动）：\n设置 40→120 · FSR3 · 锐度 关 · 模糊 关",
+        "你的预设，来自 /data/ps5-fg/presets/night-drive.txt：\n设置 FSR3 · 锐度 中 · 色彩 电影",
+        "你自己的组合。左右方向键选预设（预设\n不会动叠加显示、跳过开场与 XML 补丁）。"};
     static const char *const HELP_BASE[] = {
-        "Recommended for this base PS5 and a 60 Hz screen:\nSets 30→60 · MOTION · sharp OFF · blur OFF",
-        "The game’s own 1440p, Upscaler OFF (at once):\nSets 30→60 · MOTION · sharp OFF · blur OFF",
-        "Most headroom: GAME TAA 1080p → 1440p (at once):\nSets 30→60 · FSR3 · sharp OFF · blur OFF",
-        "Yours, from /data/ps5-fg/presets/night-drive.txt:\nSets FSR3 · sharp MED · color CINEMA",
-        "Your own mix. Left / right picks a preset (presets\nleave the overlay, skip intro and XML patches alone)."};
+        "推荐用于厚机 PS5，60Hz 屏幕：\n设置 30→60 · 动态矢量 · 锐度 关 · 模糊 关",
+        "游戏自带 1440p，超分器关（立即）：\n设置 30→60 · 动态矢量 · 锐度 关 · 模糊 关",
+        "最省 GPU：游戏 TAA 1080p → 1440p（立即）：\n设置 30→60 · FSR3 · 锐度 关 · 模糊 关",
+        "你的预设，来自 /data/ps5-fg/presets/night-drive.txt：\n设置 FSR3 · 锐度 中 · 色彩 电影",
+        "你自己的组合。左右方向键选预设（预设\n不会动叠加显示、跳过开场与 XML 补丁）。"};
     const int p = v[IT_PRESET] >= 0 && v[IT_PRESET] <= np ? v[IT_PRESET] : np;
     s.preset_help = pro ? HELP_PRO[p] : HELP_BASE[p];
-    s.save_help = "Saves these settings as a .txt file in /data/ps5-fg/switches/\npresets/: it joins the Preset row. Share it with others.";
+    s.save_help = "把这些设置保存为 /data/ps5-fg/switches/presets/\n下的 .txt，会进入预设行，可分享给别人。";
     s.out_now = out_now >= 0 ? out_now : v[IT_OUTPUT];
     s.render_top = render_top;
     s.pro = getenv("MD_PRO") != nullptr;         /* MD_PRO=1: a PS5 Pro (the Upscaling page's first row) */
@@ -102,15 +102,15 @@ static void page_samples(const int *v, bool hdr, int out_now, int render_top)
         static char ups[128], ren[128];
         const char *r = RENDER[v[IT_RENDER] >= 0 && v[IT_RENDER] <= 2 ? v[IT_RENDER] : 1];
         const char *o = v[IT_OUTPUT] == 1 ? "3840x2160" : "2560x1440";
-        snprintf(ups, sizeof(ups), "The game’s own TAA upscales from the render below.\nNow: %s → %s.", r, o);
-        snprintf(ren, sizeof(ren), "Below the output: more fps, a softer picture.\nNow: %s → %s.", r, o);
+        snprintf(ups, sizeof(ups), "游戏自带 TAA 从下方渲染分辨率超分。\n当前：%s → %s。", r, o);
+        snprintf(ren, sizeof(ren), "低于输出分辨率：帧率更高，画面更柔。\n当前：%s → %s。", r, o);
         s.ups_help = ups;
         s.render_help = ren;
     }
     else if (v[IT_UPSCALER] == UPS_OFF)
     {
-        s.ups_help = "The game’s upscaler as shipped, nothing changed in it.\nNow: 2560x1440, no upscaling.";
-        s.render_help = "Below the output: more fps, a softer picture.\nNow: 2560x1440, no upscaling.";
+        s.ups_help = "游戏自带超分器，不做任何改动。\n当前：2560x1440，无超分。";
+        s.render_help = "低于输出分辨率：帧率更高，画面更柔。\n当前：2560x1440，无超分。";
     }
     md_build_pages(s);
 }

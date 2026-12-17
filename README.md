@@ -1,3 +1,15 @@
+> ## 简体中文汉化版（余温汉化）
+> 本仓库是 [Swordpdf/ps5-mvfg](https://github.com/Swordpdf/ps5-mvfg) 的简体中文分支（基于 V0.10 TEST 5Y / `13e23e1`）。
+>
+> * 游戏内菜单 4 页全部汉化：主页面 / 调校 / 游戏补丁 / 你的 XML 补丁 / 超分
+> * 所有行标签、取值、帮助说明、预设说明、状态横幅、统计读数、主题名
+> * 中文字形：Noto Sans SC（OFL，4-bit 覆盖），拉丁保持 DejaVu Sans；生成脚本 `native/m3b3/gen_menu_font_zh.py`
+> * 下载：Releases 里的 `mvfg120_zh.elf`（单次启动）与 `auto-mvfg120_zh.elf`（自动启动，推荐）
+>
+> **汉化**：余温 · [github.com/lzq960605](https://github.com/lzq960605)
+>
+> ---
+
 <p align="center">
   <img src="docs/social-preview.png" alt="ps5-mvfg: frame generation for PS5 and PS5 Pro, 30 → 60 and 40 → 120 fps, with an in-game menu" width="100%">
 </p>

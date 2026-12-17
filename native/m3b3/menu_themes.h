@@ -284,20 +284,20 @@ static mt_row mt_info(const md_item &it, int vi, char *caps, size_t cap, bool up
     if (vi < 0 || (vi >= it.nvals && !shown_only))
         vi = 0;
     r.val = it.vals[vi] ? it.vals[vi] : "";
-    r.on = !shown_only && !it.greyed && strcmp(r.val, "OFF") != 0 && strcmp(r.val, "UNAVAILABLE") != 0;
+    r.on = !shown_only && !it.greyed && strcmp(r.val, "关") != 0 && strcmp(r.val, "不可用") != 0;
     r.toggle = it.nvals == 2 && !shown_only &&
-               ((mt_eq(it.vals[0], "OFF") && mt_eq(it.vals[1], "ON")) ||
-                (mt_eq(it.vals[0], "ON") && mt_eq(it.vals[1], "OFF")));
-    r.tog_on = mt_eq(r.val, "ON");
+               ((mt_eq(it.vals[0], "关") && mt_eq(it.vals[1], "开")) ||
+                (mt_eq(it.vals[0], "开") && mt_eq(it.vals[1], "关")));
+    r.tog_on = mt_eq(r.val, "开");
     return r;
 }
 static const char *mt_page_caps(int page)
 {
-    return page == 4 ? "UPSCALING" : page == 3 ? "YOUR XML PATCHES" : page == 2 ? "GAME PATCHES" : page == 1 ? "TUNING" : nullptr;
+    return page == 4 ? "超分" : page == 3 ? "你的 XML 补丁" : page == 2 ? "游戏补丁" : page == 1 ? "调校" : nullptr;
 }
 static const char *mt_page_mixed(int page)
 {
-    return page == 4 ? "Upscaling" : page == 3 ? "Your XML patches" : page == 2 ? "Game patches" : page == 1 ? "Tuning" : nullptr;
+    return page == 4 ? "超分" : page == 3 ? "你的 XML 补丁" : page == 2 ? "游戏补丁" : page == 1 ? "调校" : nullptr;
 }
 static const char *mt_help(const md_view &v, const md_item *items, int count)
 {
@@ -360,11 +360,11 @@ static float mt_fit_pill(const char *label, bool sel, int *lf, float pw, float m
 static void mt_footer(uint16_t *cv, const md_view &v, float yf, md_rgb foot, md_rgb name, md_rgb ring, md_rgb hintk,
                       md_rgb tri, bool capsule, md_rgb capk = MD_WHITE)
 {
-    const float L = MD_L, xl = L + md_text_w(MF_FOOT, "MENU BY", 4.f) + 18.f;
-    md_text(cv, MF_FOOT, L, yf, "MENU BY", foot, 4.f);
+    const float L = MD_L, xl = L + md_text_w(MF_FOOT, "菜单制作", 4.f) + 18.f;
+    md_text(cv, MF_FOOT, L, yf, "菜单制作", foot, 4.f);
     md_image(cv, g_mf_xlogo, (int)(xl + 0.5f), (int)yf + 3, name, 1.f);
     md_text(cv, MF_FOOT, xl + MF_XLOGO_BOX + 14, yf, "@SWORD_PDF", name, 3.f);
-    const char *hint = v.page ? "BACK" : "CLOSE";
+    const char *hint = v.page ? "返回" : "关闭";
     const float htw = md_text_w(MF_FOOT, hint, 3.f), hcw = htw + 68.f, hx0 = MD_W - L + 6.f - hcw, hcy = yf + 14.f;
     const char *style = MD_THEME_NAMES[v.theme >= 0 && v.theme < MD_THEMES ? v.theme : 0];
     const float sw = md_text_w(MF_FOOT, style, 3.f) + 62.f, sx1 = hx0 - 10.f;
@@ -551,7 +551,7 @@ static void md_render_glass(uint16_t *cv, const md_view &v, int style)
     md_text(cv, MF_TITLE, L, MD_INSET + 34, "PS5-MVFG", MD_WHITE, 3.f, MD_VGRAD);
     {
         const char *pg = mt_page_caps(v.page);
-        const char *sub = pg ? pg : "FRAME GEN";
+        const char *sub = pg ? pg : "帧生成";
         const float sx0 = L + 2, sy = MD_INSET + 136, sw = md_text_w(MF_SUB, sub, 7.f);
         g_md_hx0 = sx0, g_md_hx1 = sx0 + md_max(sw, 200.f), g_md_hk0 = md_rgb{255, 70, 215};
         g_md_hk1 = md_rgb{176, 120, 255};
@@ -571,14 +571,14 @@ static void md_render_glass(uint16_t *cv, const md_view &v, int style)
     {
         const float ccy = MD_INSET + 211;
         char s[32];
-        snprintf(s, sizeof(s), v.real_fps >= 0 ? "%d REAL" : "-- REAL", v.real_fps);
+        snprintf(s, sizeof(s), v.real_fps >= 0 ? "%d 实际" : "-- 实际", v.real_fps);
         float x = md_chip(cv, L - 4.f, ccy, s, MD_CYAN, md_rgb{210, 242, 252}, true) + 12.f;
-        snprintf(s, sizeof(s), v.gen_fps >= 0 ? "%d GEN" : "-- GEN", v.gen_fps);
+        snprintf(s, sizeof(s), v.gen_fps >= 0 ? "%d 生成" : "-- 生成", v.gen_fps);
         x = md_chip(cv, x, ccy, s, MD_MAG, md_rgb{252, 214, 242}, true) + 12.f;
         if (v.hdr)
-            md_chip(cv, x, ccy, "HDR 10-BIT", md_rgb{255, 196, 96}, md_rgb{255, 230, 190}, false);
+            md_chip(cv, x, ccy, "HDR 10 位", md_rgb{255, 196, 96}, md_rgb{255, 230, 190}, false);
         else
-            md_chip(cv, x, ccy, "SDR 8-BIT", md_rgb{150, 158, 190}, md_rgb{186, 192, 216}, false);
+            md_chip(cv, x, ccy, "SDR 8 位", md_rgb{150, 158, 190}, md_rgb{186, 192, 216}, false);
     }
     md_hline(cv, MD_INSET + 246, 1.2f, L - 14, MD_W - L + 14, MD_WHITE, 0.8f, true, 160.f);
 
@@ -819,7 +819,7 @@ static void md_render_sunset(uint16_t *cv, const md_view &v)
     {
         const char *pg = mt_page_caps(v.page);
         const float sy = 158.f;
-        const float se = md_text(cv, MF_SUB, L + 2, sy, pg ? pg : "FRAME GEN", md_rgb{255, 236, 170}, 7.f);
+        const float se = md_text(cv, MF_SUB, L + 2, sy, pg ? pg : "帧生成", md_rgb{255, 236, 170}, 7.f);
         if (!pg)
         {
             const float tw = md_text_w(MF_FOOT, MD_VERSION, 2.f), x = se + 14.f, ccy = sy + 17.f;
@@ -839,11 +839,11 @@ static void md_render_sunset(uint16_t *cv, const md_view &v)
                      0.6f, 0.f, 1.f);
             return md_chip(cv, x, ccy, t, tint, tk, dot) + 12.f;
         };
-        snprintf(s, sizeof(s), v.real_fps >= 0 ? "%d REAL" : "-- REAL", v.real_fps);
+        snprintf(s, sizeof(s), v.real_fps >= 0 ? "%d 实际" : "-- 实际", v.real_fps);
         float x = chip(L - 4.f, s, md_rgb{60, 235, 220}, md_rgb{210, 255, 248}, true);
-        snprintf(s, sizeof(s), v.gen_fps >= 0 ? "%d GEN" : "-- GEN", v.gen_fps);
+        snprintf(s, sizeof(s), v.gen_fps >= 0 ? "%d 生成" : "-- 生成", v.gen_fps);
         x = chip(x, s, md_rgb{255, 90, 180}, md_rgb{255, 220, 240}, true);
-        chip(x, v.hdr ? "HDR 10-BIT" : "SDR 8-BIT", md_rgb{255, 200, 120}, md_rgb{255, 232, 200}, false);
+        chip(x, v.hdr ? "HDR 10 位" : "SDR 8 位", md_rgb{255, 200, 120}, md_rgb{255, 232, 200}, false);
     }
     int count = 0;
     const md_item *items = mt_items(v, &count);
@@ -947,7 +947,7 @@ static void md_render_cyber(uint16_t *cv, const md_view &v)
         const char *pg = mt_page_caps(v.page);
         const float sy = 156.f;
         md_para(cv, L + 9.f, sy + 17.f, 6.f, 12.f, 0.35f, MG, 1.f, 0.f);
-        const float se = md_text(cv, MF_SUB, L + 28.f, sy, pg ? pg : "FRAME GEN", CY, 7.f);
+        const float se = md_text(cv, MF_SUB, L + 28.f, sy, pg ? pg : "帧生成", CY, 7.f);
         if (!pg)
         {
             const float tw = md_text_w(MF_FOOT, MD_VERSION, 2.f), x = se + 16.f, ccy = sy + 17.f;
@@ -964,11 +964,11 @@ static void md_render_cyber(uint16_t *cv, const md_view &v)
             md_text(cv, MF_STAT, x + 18.f, ccy - 15.5f, t, tk, 2.f);
             return x + w + 16.f;
         };
-        snprintf(s, sizeof(s), v.real_fps >= 0 ? "%d REAL" : "-- REAL", v.real_fps);
+        snprintf(s, sizeof(s), v.real_fps >= 0 ? "%d 实际" : "-- 实际", v.real_fps);
         float x = tag(L, s, CY, md_rgb{200, 250, 255});
-        snprintf(s, sizeof(s), v.gen_fps >= 0 ? "%d GEN" : "-- GEN", v.gen_fps);
+        snprintf(s, sizeof(s), v.gen_fps >= 0 ? "%d 生成" : "-- 生成", v.gen_fps);
         x = tag(x, s, MG, md_rgb{255, 210, 240});
-        tag(x, v.hdr ? "HDR 10-BIT" : "SDR 8-BIT", v.hdr ? YE : md_rgb{130, 140, 160},
+        tag(x, v.hdr ? "HDR 10 位" : "SDR 8 位", v.hdr ? YE : md_rgb{130, 140, 160},
             v.hdr ? md_rgb{255, 240, 180} : md_rgb{170, 178, 196});
     }
     md_hline(cv, 262.f, 1.f, L - 14.f, MD_W - L + 14.f, CY, 0.35f, false); /* a line, a bright lead, ticks */
@@ -1069,11 +1069,11 @@ static void md_render_clean(uint16_t *cv, const md_view &v)
     {
         /* the top line: what it is and the version, the status at the right */
         const float yt = 64.f;
-        const float e = md_text(cv, MF_FOOT, L, yt, "FRAME GEN", DIM, 4.f);
+        const float e = md_text(cv, MF_FOOT, L, yt, "帧生成", DIM, 4.f);
         md_text(cv, MF_FOOT, e + 10.f, yt, MD_VERSION, md_rgb{96, 102, 122}, 2.f);
         char s1[32], s2[32];
-        snprintf(s1, sizeof(s1), v.real_fps >= 0 ? "%d REAL" : "-- REAL", v.real_fps);
-        snprintf(s2, sizeof(s2), v.gen_fps >= 0 ? "%d GEN" : "-- GEN", v.gen_fps);
+        snprintf(s1, sizeof(s1), v.real_fps >= 0 ? "%d 实际" : "-- 实际", v.real_fps);
+        snprintf(s2, sizeof(s2), v.gen_fps >= 0 ? "%d 生成" : "-- 生成", v.gen_fps);
         const char *s3 = v.hdr ? "HDR" : "SDR";
         float x = MD_W - L + 6.f - md_text_w(MF_FOOT, s3, 2.f);
         md_text(cv, MF_FOOT, x, yt, s3, DIM, 2.f);
@@ -1177,7 +1177,7 @@ static void md_render_luxe(uint16_t *cv, const md_view &v)
     {
         const char *pg = mt_page_caps(v.page);
         const float sy = 160.f;
-        const float se = md_text(cv, MF_SUB, L + 2.f, sy, pg ? pg : "FRAME GEN", GOLD, 9.f);
+        const float se = md_text(cv, MF_SUB, L + 2.f, sy, pg ? pg : "帧生成", GOLD, 9.f);
         if (!pg)
         {
             md_diamond(cv, se + 12.f, sy + 17.f, 5.f, GOLD, 1.f, 0.f);
@@ -1188,13 +1188,13 @@ static void md_render_luxe(uint16_t *cv, const md_view &v)
         /* the status: small type, diamonds between */
         const float yt = 210.f;
         char s[32];
-        snprintf(s, sizeof(s), v.real_fps >= 0 ? "%d REAL" : "-- REAL", v.real_fps);
+        snprintf(s, sizeof(s), v.real_fps >= 0 ? "%d 实际" : "-- 实际", v.real_fps);
         float x = md_text(cv, MF_FOOT, L + 2.f, yt, s, md_rgb{214, 204, 184}, 4.f);
         md_diamond(cv, x + 14.f, yt + 14.f, 4.f, GOLD, 0.9f, 0.f);
-        snprintf(s, sizeof(s), v.gen_fps >= 0 ? "%d GEN" : "-- GEN", v.gen_fps);
+        snprintf(s, sizeof(s), v.gen_fps >= 0 ? "%d 生成" : "-- 生成", v.gen_fps);
         x = md_text(cv, MF_FOOT, x + 30.f, yt, s, md_rgb{214, 204, 184}, 4.f);
         md_diamond(cv, x + 14.f, yt + 14.f, 4.f, GOLD, 0.9f, 0.f);
-        md_text(cv, MF_FOOT, x + 30.f, yt, v.hdr ? "HDR 10-BIT" : "SDR 8-BIT", DIM, 4.f);
+        md_text(cv, MF_FOOT, x + 30.f, yt, v.hdr ? "HDR 10 位" : "SDR 8 位", DIM, 4.f);
     }
     /* the ornament: two gold lines fading outwards, a diamond between them */
     md_hline(cv, 256.f, 1.f, L - 14.f, MD_W / 2.f - 22.f, GOLD, 0.8f, false, 220.f);
@@ -1277,7 +1277,7 @@ static void md_render_terminal(uint16_t *cv, const md_view &v)
         const char *pg = mt_page_caps(v.page);
         const float sy = 158.f;
         md_chev(cv, L + 8.f, sy + 17.f, 1.f, 10.f, 3.4f, GREEN, 1.f);
-        float e = md_text(cv, MF_SUB, L + 30.f, sy, pg ? pg : "FRAME GEN", GREEN, 6.f);
+        float e = md_text(cv, MF_SUB, L + 30.f, sy, pg ? pg : "帧生成", GREEN, 6.f);
         if (!pg)
             e = md_text(cv, MF_SUB, e + 12.f, sy, MD_VERSION, DIMG, 6.f);
         md_rrect(cv, e + 10.f, sy + 17.f, 8.f, 15.f, 0.f, GREEN, GREEN, 0.3f, 4.f, 0.9f, 0.9f, 0.f, 1.f);
@@ -1285,9 +1285,9 @@ static void md_render_terminal(uint16_t *cv, const md_view &v)
     {
         char s[64];
         snprintf(s, sizeof(s), "%s REAL / %s GEN / %s", v.real_fps >= 0 ? "" : "--", v.gen_fps >= 0 ? "" : "--",
-                 v.hdr ? "HDR 10-BIT" : "SDR 8-BIT");
+                 v.hdr ? "HDR 10 位" : "SDR 8 位");
         if (v.real_fps >= 0 && v.gen_fps >= 0)
-            snprintf(s, sizeof(s), "%d REAL / %d GEN / %s", v.real_fps, v.gen_fps, v.hdr ? "HDR 10-BIT" : "SDR 8-BIT");
+            snprintf(s, sizeof(s), "%d REAL / %d GEN / %s", v.real_fps, v.gen_fps, v.hdr ? "HDR 10 位" : "SDR 8 位");
         md_text(cv, MF_STAT, L + 2.f, 208.f, s, MID, 3.f);
     }
     for (float x = L - 14.f; x < MD_W - L + 14.f; x += 22.f) /* - - - - */
@@ -1368,7 +1368,7 @@ static void md_render_aurora(uint16_t *cv, const md_view &v)
     {
         const char *pg = mt_page_caps(v.page);
         const float sy = 160.f;
-        const float se = md_text(cv, MF_SUB, L + 2.f, sy, pg ? pg : "FRAME GEN", SUB, 7.f);
+        const float se = md_text(cv, MF_SUB, L + 2.f, sy, pg ? pg : "帧生成", SUB, 7.f);
         if (!pg)
         {
             const float tw = md_text_w(MF_FOOT, MD_VERSION, 2.f), x = se + 14.f, ccy = sy + 17.f;
@@ -1388,11 +1388,11 @@ static void md_render_aurora(uint16_t *cv, const md_view &v)
             md_text(cv, MF_STAT, x + (has_dot ? 39.f : 17.f), ccy - 15.5f, t, md_rgb{60, 66, 92}, 2.f);
             return x + w + 12.f;
         };
-        snprintf(s, sizeof(s), v.real_fps >= 0 ? "%d REAL" : "-- REAL", v.real_fps);
+        snprintf(s, sizeof(s), v.real_fps >= 0 ? "%d 实际" : "-- 实际", v.real_fps);
         float x = chip(L - 4.f, s, AQUA, true);
-        snprintf(s, sizeof(s), v.gen_fps >= 0 ? "%d GEN" : "-- GEN", v.gen_fps);
+        snprintf(s, sizeof(s), v.gen_fps >= 0 ? "%d 生成" : "-- 生成", v.gen_fps);
         x = chip(x, s, VIO, true);
-        chip(x, v.hdr ? "HDR 10-BIT" : "SDR 8-BIT", MD_WHITE, false);
+        chip(x, v.hdr ? "HDR 10 位" : "SDR 8 位", MD_WHITE, false);
     }
     md_hline(cv, 268.f, 1.f, L - 14.f, MD_W - L + 14.f, md_rgb{110, 116, 160}, 0.30f, false, 200.f);
     int count = 0;
@@ -1507,7 +1507,7 @@ static void md_render_racing(uint16_t *cv, const md_view &v)
     {
         const char *pg = mt_page_caps(v.page);
         const float sy = 162.f;
-        const float se = md_text(cv, MF_SUB, L + 2.f, sy, pg ? pg : "FRAME GEN", md_rgb{255, 70, 88}, 6.f);
+        const float se = md_text(cv, MF_SUB, L + 2.f, sy, pg ? pg : "帧生成", md_rgb{255, 70, 88}, 6.f);
         if (!pg)
         {
             const float tw = md_text_w(MF_FOOT, MD_VERSION, 2.f), x = se + 12.f, ccy = sy + 17.f;
@@ -1524,11 +1524,11 @@ static void md_render_racing(uint16_t *cv, const md_view &v)
             md_text(cv, MF_STAT, x + 18.f, ccy - 15.5f, t, TXT, 2.f);
             return x + w + 14.f;
         };
-        snprintf(s, sizeof(s), v.real_fps >= 0 ? "%d REAL" : "-- REAL", v.real_fps);
+        snprintf(s, sizeof(s), v.real_fps >= 0 ? "%d 实际" : "-- 实际", v.real_fps);
         float x = tag(L, s, md_rgb{200, 204, 214}, 0.10f);
-        snprintf(s, sizeof(s), v.gen_fps >= 0 ? "%d GEN" : "-- GEN", v.gen_fps);
+        snprintf(s, sizeof(s), v.gen_fps >= 0 ? "%d 生成" : "-- 生成", v.gen_fps);
         x = tag(x, s, RED, 0.22f);
-        tag(x, v.hdr ? "HDR 10-BIT" : "SDR 8-BIT", md_rgb{110, 114, 126}, 0.08f);
+        tag(x, v.hdr ? "HDR 10 位" : "SDR 8 位", md_rgb{110, 114, 126}, 0.08f);
     }
     md_hline(cv, 266.f, 2.4f, L - 14.f, L + 120.f, RED, 1.f, false);
     md_hline(cv, 266.f, 1.f, L + 132.f, MD_W - L + 14.f, DIM, 0.35f, false, 160.f);
