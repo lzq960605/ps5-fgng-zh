@@ -1,8 +1,8 @@
-name: FGNG Chinese ELF
+name: FGNG LSFG4 Chinese ELF
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [lsfg4-zh]
     paths: ['.github/workflows/zh.yml', 'switches/**', 'web/**', 'games/gta6/*.py', 'tools/**', 'loader/**']
 permissions:
   contents: read
@@ -62,3 +62,4 @@ jobs:
           path: |
             build/release/ps5-fg-ng.elf
             games/gta6/gametab_gen.c
+
