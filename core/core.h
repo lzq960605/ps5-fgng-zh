@@ -23,6 +23,9 @@
 
 /* the probe's GPU memory: one 2 MiB block */
 #define GPU_BYTES_WANT 0x200000u
+/* ... or 4 MiB while a graph pack's file is there at the start (core/pack.c): the pack's file, code and tables lie in
+ * the upper half, where its shaders' 32-bit pointers reach them */
+#define GPU_BYTES_PACK 0x400000u
 #define GPU_RESERVE    0x20000u /* what must stay free for the game after NG took its GPU memory */
 #define NG_NO_ROOM     (-200)   /* detail of NG_FAIL_GPU_ALLOC: the game has too little free to spare any */
 #define GPU_BYTES_MIN  0x80000u /* image at 0x10000 + 256 KiB, rounded up */
@@ -117,7 +120,12 @@ _Static_assert(OFF_HDR_CODE % MOTION_CODE_ALIGN == 0 && OFF_HDR_CODE < OFF_HDR_E
  * block, 0x1c0000 .. 0x1fffff, is free, and so is 0xf0000 .. 0xfffff between the UI layer's places and HDR's */
 #define OFF_TEXT_PICTURE 0x1a0000u
 #define TEXT_PICTURE_END 0x1c0000u
-/* Every ring of per-frame tables (MOTION, POST, FSR3) has this many places, and a frame of NG takes one place of each
+/* the pack generator's places (core/pack.c), only in a block of GPU_BYTES_PACK: the pack file as it was read (the
+ * graph points into it), then the graph's fixed part (gpu/ng_graph.h: fence, block, code, tables, its ring) */
+#define OFF_PACK_FILE    0x200000u
+#define OFF_PACK         0x2a0000u
+#define PACK_END         0x400000u
+/* Every ring of per-frame tables (MOTION, POST, FSR3, a pack) has this many places, and a frame of NG takes one place of each
  * ring. core/show.c puts no frame of NG's while this many are still on the GPU, so a place is written again only once
  * the GPU has finished the frame that used it (its end marker, OFF_DONE2) */
 #define FRAME_RING  4u
@@ -273,7 +281,7 @@ void copy_setup(struct ng_shared *s);
 uint32_t flip_status(uint64_t handle);
 void show(uint64_t a, uint64_t handle, uint64_t index, uint64_t d, uint64_t e, uint64_t f, uint32_t now);
 /* the generators of the added frames (core/show.c gen_pick); GEN_MIX: none, the two game frames mixed */
-enum { GEN_MIX, GEN_MOTION, GEN_FSR3 };
+enum { GEN_MIX, GEN_MOTION, GEN_FSR3, GEN_PACK };
 
 /* tests.c */
 void copy_test_send(struct cb_head *cb, uint32_t words, uint32_t now);
@@ -366,6 +374,20 @@ int fsr3_fits(uint32_t count);
 int fsr3_room(uint32_t count, uint64_t *bytes); /* a Frame Rates change while the game runs: may FSR3 make `count` */
 void fsr3_drop(void);
 void fsr3_unchosen(void);
+
+/* pack.c: the pack generator (a file of the user's, in MOTION's place). pack_ready: 1 = planned, 2 = a first frame (its passes fill
+ * its history, the mix is shown), 0 = not; `cb`: the command buffer the passes will go into, for its room */
+int pack_file_there(void); /* core/entry.c: the pack's file can be opened */
+int pack_ready(const uint32_t *buffers, uint32_t count, uint32_t index, int idle, struct cb_head *cb);
+void pack_watch(const struct cb_head *cb); /* each frame while Generator is MOTION: a pack stopped for the buffer's room tries again */
+int pack_emit(struct cb_head *cb);
+int pack_fallback(void);
+int pack_holds(void);
+int pack_fits(uint32_t count);
+void pack_drop(void);
+void pack_unchosen(void);
+struct ng_pack_report; /* common/ng_pace.h */
+struct ng_pack_report *pace_pack_report(void); /* pace.c */
 
 /* ui.c - the passes for the game's UI layer, planned and bound by motion.c, and by fsr3.c for its masks */
 enum { UI_MASK, UI_CHECK, UI_HUD0, UI_HUD1, UI_MOTION0, UI_MOTION1, UI_COUNT };

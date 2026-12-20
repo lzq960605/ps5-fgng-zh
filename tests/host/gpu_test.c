@@ -81,6 +81,21 @@ int main(void)
     }
     ng_desc_sampled_image(d, &img, NG_NEAREST);
     EXPECT(d[10] == 0x08000000);
+    /* the same image read as 0 outside it: only the address modes change (6 in each of the three fields), and the
+     * border's colour type stays 0, transparent black. Clamp to edge through the new call is the old call's words */
+    {
+        uint32_t edge[12], clamp[12];
+        const uint32_t want[12] = { 0x12345678, 0x01d00000, 0x80024150, 0x9000022c, 1407, 0x00400000, 0, 0,
+                                    0x1b6, 0x00fff000, 0x09500000, 0 };
+        ng_desc_sampled_image_edge(edge, &img, NG_BILINEAR, NG_EDGE_ZERO);
+        expect_words("sampled image, 0 outside", edge, want, 12);
+        ng_desc_sampled_image_edge(edge, &img, NG_NEAREST, NG_EDGE_ZERO);
+        EXPECT(edge[8] == 0x1b6 && edge[10] == 0x08000000 && edge[11] == 0);
+        ng_desc_sampled_image_edge(edge, &img, NG_BILINEAR, NG_EDGE_CLAMP);
+        ng_desc_sampled_image(clamp, &img, NG_BILINEAR);
+        expect_words("sampled image, clamp by the new call", edge, clamp, 12);
+        EXPECT(clamp[8] == 0x92);
+    }
     /* a tiled image (the game's frame): 3840x2160 RGB10A2 above 1 TiB */
     img = (struct ng_image){ .address = 0x10200000000ull, .width = 3840, .height = 2160, .format = NG_FMT_RGB10A2,
                              .layout = NG_TILED };

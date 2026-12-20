@@ -214,7 +214,7 @@ struct ti_times_sum {
 };
 void ti_times_sum(const struct ti_times *t, struct ti_times_sum *out);
 
-enum { TI_GEN_MIX, TI_GEN_MOTION, TI_GEN_FSR3, TI_GEN_OFF }; /* the first three: core.h's GEN_* */
+enum { TI_GEN_MIX, TI_GEN_MOTION, TI_GEN_FSR3, TI_GEN_PACK, TI_GEN_OFF }; /* the first four: core.h's GEN_* */
 enum { TI_INTRO_WAIT, TI_INTRO_LOOK, TI_INTRO_SHOW, TI_INTRO_FADE, TI_INTRO_DONE };
 
 struct text_view {

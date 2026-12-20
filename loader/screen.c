@@ -806,7 +806,7 @@ int ng_screen_added(char *out, size_t cap, const struct ng_screen_run *s, int *h
     if (v->mode_live == 2 && two && v->added == 1)
         added_part(&a, NG_ADDED_MIX, "40 to 120 adds 1 frame, not 2: the last frame of the game had the mix, none of the "
                    "generator's (%u of %u frames of the game so far; why the generator made none: upscaler_hooked=, fsr3=, "
-                   "motion_memory=)", v->mix, v->shown);
+                   "lsfg4=, motion_memory=)", v->mix, v->shown);
     /* a measure, not a cause: a flip late for the GPU or the game reads slower (core/show.c rate_look), so a game
      * slower than the mode reads a slower rate too */
     if (v->mode_live && v->rate_other)

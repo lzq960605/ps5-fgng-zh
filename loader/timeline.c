@@ -40,6 +40,7 @@ struct snap {
     long long t;
     uint32_t shown, added, hold, full, drops, ring, warp, fsr3, mix, late;
     uint64_t frames, us;
+    uint32_t pack;
 };
 
 static struct line {
@@ -61,11 +62,18 @@ void ng_timeline_begin(void)
     memset(&T, 0, sizeof T);
 }
 
+/* the pack generator's frames so far (core/pack.c: its count is in the core's report, not in struct ng_shared) */
+static uint32_t pack_now;
+void ng_timeline_pack(uint32_t generated)
+{
+    pack_now = generated;
+}
+
 /* the counters now; *worst_us: the slowest frame since the last snapshot (loader/hitch.c) */
 static struct snap take(const struct ng_shared *s, long long now_ms, uint32_t *worst_us)
 {
     struct snap c = { now_ms, s->show_flips, s->extra_flips, s->pace_waits, s->pace_full, s->pair_drops, s->ring_full,
-                      s->warp_frames, s->fsr3_generated, s->mix_frames, 0, 0, 0 };
+                      s->warp_frames, s->fsr3_generated, s->mix_frames, 0, 0, 0, pack_now };
     ng_hitch_totals(&c.frames, &c.us, &c.late, worst_us);
     return c;
 }
@@ -106,12 +114,13 @@ void ng_timeline_take(const struct ng_shared *s, const struct ng_sensors *sn, lo
     x->hitches = c.late - p->late, x->hold = c.hold - p->hold, x->full = c.full - p->full, x->drops = c.drops - p->drops;
     x->ring = c.ring - p->ring;
     x->pending = s->flip_status_rc == 0 ? (uint32_t)(s->flip_status[6] >> 32) : 0;
-    /* warp_frames counts the added frames of both generators; FSR3's are counted apart too */
+    /* warp_frames counts the added frames of MOTION and FSR3; FSR3's are counted apart too, and so are a pack's */
     const uint32_t fsr3 = c.fsr3 - p->fsr3, mix = c.mix - p->mix, warp = c.warp - p->warp;
-    const uint32_t motion = warp > fsr3 ? warp - fsr3 : 0, by[3] = { motion, fsr3, mix };
+    const uint32_t pack = c.pack >= p->pack ? c.pack - p->pack : 0;
+    const uint32_t motion = warp > fsr3 ? warp - fsr3 : 0, by[4] = { motion, fsr3, mix, pack };
     uint32_t most = 0;
-    x->made = 3; /* none */
-    for (uint8_t i = 0; i < 3; i++)
+    x->made = 4; /* none */
+    for (uint8_t i = 0; i < 4; i++)
         if (by[i] > most)
             most = by[i], x->made = i;
     x->paused = s->copy == NG_COPY_PAUSED;
@@ -124,7 +133,7 @@ int ng_timeline_text(char *out, size_t cap)
 {
     if (!T.n)
         return -1;
-    static const char *const made[4] = { "MOTION", "FSR3", "mix", "none" };
+    static const char *const made[5] = { "MOTION", "FSR3", "mix", "LSFG4", "none" };
     int n = snprintf(out, cap,
                      "# one line a minute of this game (ps5-mvfg's timeline); each line covers the minute before it\n"
                      "# min | real / gen: frames of the game shown a second / frames NG added a second | frame: the game's "

@@ -1560,7 +1560,7 @@ static void test_added(void)
     EXPECT(ng_screen_added(line, sizeof line, &s, &head) > 0 && head == NG_ADDED_MIX &&
            !strcmp(line, "added_why=40 to 120 adds 1 frame, not 2: the last frame of the game had the mix, none of the "
                          "generator's (30 of 100 frames of the game so far; why the generator made none: upscaler_hooked=, "
-                         "fsr3=, motion_memory=)\n"));
+                         "fsr3=, lsfg4=, motion_memory=)\n"));
     /* the flips' rate not NG's (common/ng_inject.h ng_rate_live: rate_other), worded as a measure */
     s.seen.added = 2, s.seen.rate_found = 1, s.seen.rate_asked = 0, s.seen.rate_other = 1;
     EXPECT(ng_screen_added(line, sizeof line, &s, &head) > 0 && head == NG_ADDED_RATE &&

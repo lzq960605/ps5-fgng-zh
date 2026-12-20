@@ -85,7 +85,7 @@ _Static_assert(UBO_BYTES <= PROBE_BLOCK && PROBE_BLOCK + UBO_BYTES <= SEEN && SE
                "the counts lie between the frame blocks and the tables");
 _Static_assert((OFF_TEXT_RING - OFF_TABLE2) % TABLE2_STEP == 0 && TEXT_RING_STEP % TABLE2_STEP == 0,
                "the copy's table is one table2() names");
-_Static_assert(TI_GEN_MIX == GEN_MIX && TI_GEN_MOTION == GEN_MOTION && TI_GEN_FSR3 == GEN_FSR3,
+_Static_assert(TI_GEN_MIX == GEN_MIX && TI_GEN_MOTION == GEN_MOTION && TI_GEN_FSR3 == GEN_FSR3 && TI_GEN_PACK == GEN_PACK,
                "the text layer names core/show.c's generators");
 
 static struct text_draft draft;

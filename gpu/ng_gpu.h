@@ -64,8 +64,16 @@ uint64_t ng_tiled_offset(uint32_t width, uint32_t x, uint32_t y);
 
 enum ng_filter { NG_NEAREST, NG_BILINEAR };
 
+/* What a sample outside the image reads */
+enum ng_edge {
+    NG_EDGE_CLAMP, /* the image's nearest texel */
+    NG_EDGE_ZERO,  /* 0 in every channel (a transparent black border) */
+};
+
 void ng_desc_storage_image(uint32_t out[8], const struct ng_image *image);
 void ng_desc_sampled_image(uint32_t out[12], const struct ng_image *image, enum ng_filter filter); /* clamp to edge */
+void ng_desc_sampled_image_edge(uint32_t out[12], const struct ng_image *image, enum ng_filter filter,
+                                enum ng_edge edge);
 void ng_desc_uniform_buffer(uint32_t out[4], uint64_t address, uint32_t bytes); /* bytes: a multiple of 16 */
 void ng_desc_storage_buffer(uint32_t out[4], uint64_t address, uint32_t bytes);
 
@@ -85,6 +93,10 @@ struct ng_words {
 
 #define NG_DISPATCH_MAX_WORDS 64u
 #define NG_BARRIER_WORDS      17u
+/* The words ng_emit_dispatch_ex writes for a shader with `user_words` user data words (<= 16):
+ * 5+5+4+4+3+3+(2+user)+4+4+6 registers, 5 the dispatch, 2 the flush when asked for */
+#define NG_DISPATCH_WORDS(user_words, partial_flush) \
+    (38u + ((user_words) ? 2u + (user_words) : 0u) + 5u + ((partial_flush) ? 2u : 0u))
 #define NG_WAIT_WORDS         9u
 #define NG_DONE_WORDS         8u
 #define NG_STAMP_WORDS        8u

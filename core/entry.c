@@ -114,7 +114,31 @@ __attribute__((visibility("default"))) int ng_core_entry(struct ng_shared *s)
     }
     uint32_t step = 0, tries = 0;
     uint64_t gpu_bytes = GPU_BYTES_WANT;
-    for (; tries < 8 && rc != 0; tries++) { /* the second round asks for the least the probe can run in */
+    void *at = 0;
+    /* A graph pack's file is there (core/pack.c): the block with the pack's half, where one is to be had inside the
+     * shaders' reach. Refused, not mapped or mapped elsewhere: given back, and everything below is as without a file */
+    if (pack_file_there() && s->fn_munmap && s->fn_release_direct &&
+        !(s->direct_free_rc == 0 && s->direct_free < GPU_BYTES_PACK + GPU_RESERVE)) {
+        for (step = 0; step < 4; step++)
+            if (((alloc_fn)s->fn_alloc_direct)(0, (int64_t)s->direct_end, GPU_BYTES_PACK, ask[step].align, ask[step].type, &phys) == 0)
+                break;
+        if (step < 4) {
+            const int mapped = ((map_fn)s->fn_map_direct)(&at, GPU_BYTES_PACK, 0x33, 0, phys, ask[step].align) == 0 && at;
+            const uint64_t lo = (uint64_t)(uintptr_t)at, hi = lo + GPU_BYTES_PACK - 1;
+            if (mapped && (uint32_t)(lo >> 32) == shader->address32_hi && (uint32_t)(hi >> 32) == shader->address32_hi) {
+                gpu_bytes = GPU_BYTES_PACK;
+                rc = 0;
+                tries = 0x10 + step; /* gpu_alloc_step 16 .. 19: the larger block, by the request that got it */
+            } else {
+                if (!mapped || ((int32_t (*)(void *, uint64_t))s->fn_munmap)(at, GPU_BYTES_PACK) == 0)
+                    ((release_fn)s->fn_release_direct)(phys, GPU_BYTES_PACK);
+                at = 0;
+            }
+        }
+        if (!at)
+            step = 0;
+    }
+    for (; !at && tries < 8 && rc != 0; tries++) { /* the second round asks for the least the probe can run in */
         step = tries % 4u;
         gpu_bytes = tries < 4 ? GPU_BYTES_WANT : GPU_BYTES_MIN;
         if (s->direct_free_rc == 0 && s->direct_free < gpu_bytes + GPU_RESERVE) {
@@ -126,8 +150,8 @@ __attribute__((visibility("default"))) int ng_core_entry(struct ng_shared *s)
     if (rc != 0)
         return fail(NG_FAIL_GPU_ALLOC, rc);
     s->gpu_alloc_step = tries;
-    void *at = 0;
-    rc = ((map_fn)s->fn_map_direct)(&at, gpu_bytes, 0x33, 0, phys, ask[step].align);
+    if (!at)
+        rc = ((map_fn)s->fn_map_direct)(&at, gpu_bytes, 0x33, 0, phys, ask[step].align);
     if (rc != 0 || !at) {
         if (s->fn_release_direct)
             ((release_fn)s->fn_release_direct)(phys, gpu_bytes);

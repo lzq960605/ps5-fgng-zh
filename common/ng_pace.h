@@ -83,6 +83,58 @@ struct ng_pace {
                                 *    block yet. The stub clears it at the stop, before the core's memory goes */
 };
 
+/* The pack generator's report (core/pack.c), for status.txt. It is the last part of struct ng_pace_report, in the
+ * core's memory: the game's spare data has no room for it. All C */
+enum ng_pack_state {
+    NG_PACK_NONE,    /* not looked at */
+    NG_PACK_OFF,     /* Generator is FSR3: the pack rests */
+    NG_PACK_WAIT,    /* asked for, not started yet */
+    NG_PACK_ON,      /* its passes run */
+    NG_PACK_REFUSED, /* its work memory was refused (why 9, 10, 11): MOTION runs */
+    NG_PACK_UNFIT,   /* it cannot run here (why 1 .. 8, 12): MOTION runs */
+    NG_PACK_ZERO     /* its work memory is being cleared, a part each frame; the mix is shown meanwhile */
+};
+enum ng_pack_why {
+    NG_PACK_OK,
+    NG_PACK_NO_FILE,   /* no pack file when the game started */
+    NG_PACK_GPU_BLOCK, /* NG's GPU block has no room for a pack: the larger block was refused at the start */
+    NG_PACK_TOO_LARGE, /* the file is larger than its room in NG's GPU block */
+    NG_PACK_READ,      /* the file could not be read to its end */
+    NG_PACK_BAD,       /* the file is damaged or no pack (detail: gpu/ng_graph.c ng_graph_check's number) */
+    NG_PACK_FRAME,     /* the pack is for another frame size (detail: its width << 16 | its height) */
+    NG_PACK_FIT,       /* the pack is larger than NG's tables or its room in the GPU block (detail: ng_graph_open's
+                        * number, or the bytes of its fixed part) */
+    NG_PACK_CMD_ROOM,  /* the game's command buffer had no room for a frame's passes, NG_PACK_SHORT frames in a row */
+    NG_PACK_MEM_FREE,  /* the game keeps the memory it needs (detail: the bytes asked, in MiB) */
+    NG_PACK_MEM_ALLOC, /* the system refused the memory */
+    NG_PACK_MEM_MAP,   /* the system refused to map it */
+    NG_PACK_REACH      /* the pack's shaders are compiled for another address half than NG's */
+};
+#define NG_PACK_SHORT 8u
+
+struct ng_pack_report {
+    volatile uint32_t state;      /* enum ng_pack_state */
+    volatile uint32_t why;        /* enum ng_pack_why */
+    volatile int32_t detail;
+    volatile uint32_t there;      /* 1 = the file was there when the game started (NG's GPU block is asked larger) */
+    volatile uint32_t frame_w, frame_h; /* the pack's frame size */
+    volatile uint32_t file_bytes, fixed_bytes;
+    volatile uint64_t images_bytes; /* its work memory */
+    volatile uint32_t passes;     /* a frame's passes with one added frame */
+    volatile uint32_t generated;  /* frames of the game with added frames from its passes */
+    volatile uint32_t first;      /* frames whose passes only filled its history (a start, a frame it did not see) */
+    volatile uint32_t restarts;   /* ... of them after the first start */
+    volatile uint32_t no_room;    /* frames left out: the command buffer had no room for the passes */
+    volatile uint32_t words;      /* command words of the last frame */
+    volatile uint32_t room;       /* the command buffer's free words at the last frame */
+    volatile uint32_t starts;     /* times it took work memory */
+    volatile uint32_t need;       /* the free words the last frame asked for: its passes to the word, and the rest of the frame */
+    volatile uint32_t room_low;   /* the fewest free words of any frame it looked at (0: none yet) */
+    volatile uint32_t grown;      /* frames it asked the game for a fresh chunk of the command buffer */
+    volatile uint32_t chunk;      /* the free words of the last such chunk */
+    volatile uint32_t retries;    /* times it started again after MOTION ran for the lack of room */
+};
+
 /* in the core's memory (core/pace.c) */
 struct ng_pace_report {
     volatile uint64_t thread;  /* C  the pacer's thread, 0 = none. The stub joins it at the stop and clears it */
@@ -106,6 +158,7 @@ struct ng_pace_report {
     volatile uint32_t looked_sets; /* C  ... sets in a row that count now (4 make a screen with VRR) */
     volatile uint32_t looked_first; /* C  ... reads that found a frame's first flip on screen, or more than 8 flips
                                      *    waiting: not looked at */
+    struct ng_pack_report pack;     /* C  core/pack.c */
 };
 
 _Static_assert(sizeof(struct ng_pace) == 40, "struct ng_pace is the 40 bytes between struct ng_live and struct ng_ui");

@@ -302,6 +302,13 @@ void pace_reset(void)
     epoch = epoch + 1;
 }
 
+/* core/pack.c: its part of the report. The loader learns where the report is here too (a screen at a fixed rate) */
+struct ng_pack_report *pace_pack_report(void)
+{
+    linked();
+    return &report.pack;
+}
+
 /* show: the look for a screen with VRR by its flips so far (core/show.c vrr_look), for status.txt */
 void pace_looked(uint32_t pairs, uint32_t off, uint32_t sets, uint32_t first)
 {

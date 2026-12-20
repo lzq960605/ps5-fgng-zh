@@ -416,39 +416,52 @@ static void antilag_status(void)
     g->al_margin_us = (uint32_t)((NG_AL_BASE_MARGIN_NS + al.extra_ns) / 1000u);
 }
 
-/* --- the generator of the added frames: MOTION, FSR3, or none (the mix) --- */
+/* --- the generator of the added frames: MOTION, FSR3, a pack in their place, or none (the mix) --- */
 
-static uint32_t gen_last[3]; /* per GEN_*: the stage (show_flips) of the last frame its passes were put in */
+static uint32_t gen_last[4]; /* per GEN_*: the stage (show_flips) of the last frame its passes were put in */
 static uint32_t gen_drain;   /* flips since the holder's snapshots stopped for a switch; 0 = no switch going on */
 
 static int gen_holds(uint32_t gen)
 {
-    return gen == GEN_MOTION ? motion_holds() : gen == GEN_FSR3 ? fsr3_holds() : 0;
+    return gen == GEN_MOTION ? motion_holds() : gen == GEN_FSR3 ? fsr3_holds() : gen == GEN_PACK ? pack_holds() : 0;
 }
 
-/* Which generator's passes run this frame (GEN_MIX: none); *made: they make its added frames (else the mix is shown).
+/* Which generator's passes run this frame (GEN_MIX: none); *made: they make its added frames (else the mix is shown;
+ * a pack's first frame only fills its history). `cb`: the command buffer the passes go into (the pack counts its room,
+ * and asks the game for a fresh chunk where it has too little: core/pack.c).
  * In this order:
  *   wanted   the setting `generator` (live: show() copies the settings each frame). FSR3 runs with 10-bit frames too
- *            (core/fsr3.c). When FSR3 cannot run here: MOTION
+ *            (core/fsr3.c). When FSR3 cannot run here: MOTION. In MOTION's place, while MOTION is the setting: the
+ *            pack (core/pack.c) when its file was there at the start and it can run. There is no setting for it (struct
+ *            ng_shared has no room for one): the file is the switch, and Generator = FSR3 is FSR3 as ever, so the
+ *            game's own Generator row goes between the two while the game runs. Without the file nothing here changes
  *   memory   one generator holds work memory at a time (struct ng_shared motion_*: the stub gives it back at the stop).
- *            When another is wanted, or what the holder holds does not fit this frame (two added frames asked), the
+ *            When another is wanted, or what the holder holds does not fit this frame (two added frames asked, a pack
+ *            at another shown size), the
  *            holder's snapshots stop (motion_end), the mix is shown until the render thread's last snapshot ran
  *            (MOTION_DRAIN flips) and the GPU finished the holder's last passes; then its memory goes back and the
  *            wanted one starts
- *   asked    only the wanted one; MOTION also when FSR3 found right now that it cannot run */
-static uint32_t gen_pick(const uint32_t *blocks, uint32_t added, uint32_t index, uint32_t sent, uint32_t finished, int *made)
+ *   asked    only the wanted one; MOTION also when FSR3 or the pack found right now that it cannot run */
+static uint32_t gen_pick(const uint32_t *blocks, uint32_t added, uint32_t index, uint32_t sent, uint32_t finished, int *made,
+                         struct cb_head *cb)
 {
     const int idle = sent == finished;
     const int32_t setting = NG_SW(&cfg, generator);
     if (setting != 1)
         fsr3_unchosen();
+    const int pack_on = setting != 1;
+    if (!pack_on)
+        pack_unchosen();
+    else
+        pack_watch(cb);
     /* FSR3 runs with 10-bit buffers (ps5-mvfg's hardware path, core/fsr3.c) */
-    const uint32_t want = setting == 1 && !fsr3_fallback() ? GEN_FSR3 : GEN_MOTION;
+    const uint32_t chosen = setting == 1 && !fsr3_fallback() ? GEN_FSR3 : GEN_MOTION;
+    const uint32_t want = pack_on && !pack_fallback() ? GEN_PACK : chosen;
     *made = 0;
     uint32_t holder = GEN_MIX;
-    for (uint32_t gen = GEN_MOTION; gen <= GEN_FSR3; gen++)
+    for (uint32_t gen = GEN_MOTION; gen <= GEN_PACK; gen++)
         holder = gen_holds(gen) ? gen : holder;
-    const int fits = holder == GEN_FSR3 ? fsr3_fits(added) : 1;
+    const int fits = holder == GEN_FSR3 ? fsr3_fits(added) : holder == GEN_PACK ? pack_fits(added) : 1;
     if (holder != GEN_MIX && (holder != want || !fits)) {
         if (!gen_drain)
             gen_drain = motion_end() ? 1 : MOTION_DRAIN + 1; /* no snapshot was on: none can be left to run */
@@ -458,12 +471,24 @@ static uint32_t gen_pick(const uint32_t *blocks, uint32_t added, uint32_t index,
             return GEN_MIX;
         if (holder == GEN_MOTION)
             motion_drop();
-        else
+        else if (holder == GEN_FSR3)
             fsr3_drop();
+        else
+            pack_drop();
     }
     gen_drain = 0;
     if (want == GEN_FSR3 && fsr3_ready(blocks, added, index, idle))
         return *made = 1, GEN_FSR3;
+    if (want == GEN_PACK) {
+        const int r = pack_ready(blocks, added, index, idle, cb);
+        if (r)
+            return *made = r == 1, GEN_PACK;
+        if (!pack_fallback())
+            return GEN_MIX; /* not yet (its memory is being cleared), or not this frame */
+        /* it found right now that it cannot run: the chosen generator from the next frame on (after the pack's memory
+         * went back, where it holds some); MOTION, which takes its memory at once, already in this one */
+        return chosen == GEN_MOTION && !pack_holds() && motion_ready(blocks, added, index, idle) ? (*made = 1, GEN_MOTION) : GEN_MIX;
+    }
     const int motion = want == GEN_MOTION || (want == GEN_FSR3 && fsr3_fallback());
     if (motion && motion_ready(blocks, added, index, idle))
         return *made = 1, GEN_MOTION;
@@ -473,7 +498,7 @@ static uint32_t gen_pick(const uint32_t *blocks, uint32_t added, uint32_t index,
 /* the passes gen_pick planned. 0, or fail() was called */
 static int gen_emit(struct cb_head *cb, uint32_t gen)
 {
-    return gen == GEN_MOTION ? motion_emit(cb) : gen == GEN_FSR3 ? fsr3_emit(cb) : 0;
+    return gen == GEN_MOTION ? motion_emit(cb) : gen == GEN_FSR3 ? fsr3_emit(cb) : gen == GEN_PACK ? pack_emit(cb) : 0;
 }
 
 /* --- ps5-mvfg's time grid: his frame limit at the flip (m3b3/loop_label_inline.inc flip_hook, period_for) ---
@@ -1838,7 +1863,7 @@ static void show_flip(uint64_t a, uint64_t handle, uint64_t index, uint64_t d, u
      * shown once. The text layer then names the generator of the frame before, so its line does not change for this one */
     const int as_is = text_older_marked((uint32_t)index);
     int made = 0;
-    const uint32_t gen = as_is ? GEN_MIX : gen_pick(block, added, (uint32_t)index, sent, finished, &made);
+    const uint32_t gen = as_is ? GEN_MIX : gen_pick(block, added, (uint32_t)index, sent, finished, &made, cb);
     for (uint32_t j = 0; j < (as_is ? added : 0); j++)
         runs[n++] = (struct run){ copy_shader, OFF_CODE2, TABLE_AS_IS + buffer[j] * 2 + (uint32_t)index, COPY_WIDTH, copy_height };
     if (!made && !as_is)

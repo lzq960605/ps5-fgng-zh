@@ -35,7 +35,7 @@
 
 /* an entry's word */
 #define NG_HITCH_US_MASK  0x3fffffu /* the frame's time in microseconds, at most 4.19 s */
-#define NG_HITCH_GEN_SHIFT 22       /* 2 bits: 0 = no generator (the two frames mixed), 1 MOTION, 2 FSR3; 3 is not used */
+#define NG_HITCH_GEN_SHIFT 22       /* 2 bits: 0 = no generator (the two frames mixed), 1 MOTION, 2 FSR3, 3 a pack */
 #define NG_HITCH_LAG_SHIFT 24       /* 2 bits: NG frames still on the GPU at the flip, at most 3 */
 #define NG_HITCH_QUEUE   (1u << 26) /* the game's thread was held: flips piled up in the display's queue */
 #define NG_HITCH_SCENE   (1u << 27) /* a camera cut, or a frame without new motion (a menu, a pause) */

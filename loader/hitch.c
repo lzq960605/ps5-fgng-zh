@@ -93,7 +93,7 @@ static void frame(uint32_t at_ms, uint32_t word, const char *path)
     H.sec_n++, H.sec_us += us;
     if (!(word & NG_HITCH_LATE))
         return;
-    static const char *const gen[4] = { "mix", "MOTION", "FSR3", "?" }; /* 3: not written (common/ng_hitch.h) */
+    static const char *const gen[4] = { "mix", "MOTION", "FSR3", "LSFG4" }; /* 3: a pack (core/pack.c) */
     char line[160];
     const uint32_t lag = word >> NG_HITCH_LAG_SHIFT & 3u;
     int n = snprintf(line, sizeof line, "%10.3f s | %7.1f ms | aim %5.1f ms | %s", at_ms / 1000.0, us / 1000.0,

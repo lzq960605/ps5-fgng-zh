@@ -88,6 +88,9 @@ static uint64_t resolve_dst[4];
 static uint64_t overlay_into[2];
 static int32_t overlay_values[4];
 static int alloc_calls, map_calls, fail_alloc_at, fail_always, map_outside_window;
+static uint64_t fail_alloc_bytes, map_outside_bytes; /* a request of this size is refused / mapped out of the window */
+static const char *pack_file; /* what the pack generator's path opens (tests/host/pack_test.h); NULL: no such file */
+static uint64_t pack_gpu_at;  /* the core's GPU block in a pack session: a pack's code lies in its upper half */
 /* each mapping and the session's flip (mem_frame) at which it was given back: -1 not yet */
 static struct { uint64_t at; int unmapped_at; } mem_log[256];
 static int mem_n, mem_frame;
@@ -530,7 +533,7 @@ static int32_t fake_flip_status(int32_t handle, uint64_t *status)
 static int32_t fake_alloc(int64_t lo, int64_t hi, uint64_t bytes, uint64_t align, int32_t type, int64_t *phys)
 {
     (void)lo, (void)hi, (void)align, (void)type;
-    if (++alloc_calls == fail_alloc_at || fail_always)
+    if (++alloc_calls == fail_alloc_at || fail_always || (fail_alloc_bytes && bytes == fail_alloc_bytes))
         return (int32_t)0x80020023;
     *phys = (int64_t)bytes; /* a token */
     return 0;
@@ -541,7 +544,8 @@ static int32_t fake_map(void **at, uint64_t bytes, int32_t prot, int32_t flags, 
     (void)prot, (void)flags, (void)phys;
     map_calls++;
     /* the first mapping (the core's region) goes anywhere; later ones (GPU memory) into the 32-bit window */
-    uint64_t *next = map_calls == 1 || map_outside_window ? &next_other : &next_window;
+    uint64_t *next = map_calls == 1 || map_outside_window || (map_outside_bytes && bytes == map_outside_bytes) ? &next_other :
+                                                                                                                  &next_window;
     *next = (*next + align - 1) / align * align;
     void *p = mmap((void *)*next, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
     if (p == MAP_FAILED)
@@ -587,18 +591,26 @@ static int32_t fake_release(int64_t phys, uint64_t bytes)
     return (uint64_t)phys == bytes ? 0 : -1; /* the token fake_alloc gave */
 }
 
-static int fake_open(const char *path, int flags) { return open(path, flags); }
+static int fake_open(const char *path, int flags)
+{
+    if (!strcmp(path, "/data/ps5-fg-ng/lsfg4.ngp")) /* core/pack.c: never this PC's own file */
+        return pack_file ? open(pack_file, flags) : -1;
+    return open(path, flags);
+}
 static int64_t fake_read(int fd, void *buf, uint64_t n) { return read(fd, buf, n > 3000 ? 3000 : n); /* short reads */ }
 static int fake_close(int fd) { return close(fd); }
 
 struct cb_head {
     uint32_t *bottom, *top, *up, *down;
 };
+static uint32_t nop_held; /* words the game keeps free at the buffer's end (tests/host/pack_test.h) */
 static int nop_extra; /* 1 = the space call takes one word more than asked, as the console's may */
+static int nop_over;  /* space calls that asked for more than the command buffer had free */
 static uint32_t *fake_cb_nop(void *cb, uint32_t words)
 {
     struct cb_head *c = cb;
     uint32_t *p = c->up;
+    nop_over += c->up > c->down || (uint64_t)(c->down - c->up) < (uint64_t)words + (uint32_t)nop_extra + nop_held;
     c->up += words + (uint32_t)nop_extra;
     for (uint32_t *q = p; q < c->up; q++)
         *q = 0xffff1000u; /* the space is a no-op until the core writes it, as the console's */
@@ -614,6 +626,10 @@ static int debug_flavour;
 /* FSR3's part of the stand-in GPU and its sessions: tests/host/fsr3_test.h */
 static int fsr3_gpu(uint64_t code, const uint32_t *user, const uint32_t *groups, const uint32_t *threads);
 static void fsr3_wait(void);
+/* a pack's part (tests/host/pack_test.h) */
+static int pack_gpu(uint64_t code, const uint32_t *user, const uint32_t *groups, const uint32_t *threads);
+static void pack_wait(void);
+static void pack_flushed(void);
 static int text_gpu(uint64_t code, const uint32_t *user, const uint32_t *groups, const uint32_t *threads);
 static int text_passes, text_hdr_passes, text_n, text_resolves[4]; /* the text layer's passes (inject_text.h) */
 static uint64_t text_into[4];
@@ -686,6 +702,15 @@ static int gpu_run(const uint32_t *w, const uint32_t *end)
             if (count != 4 || !(body[3] & 1))
                 return -3;
             groups[0] = body[0], groups[1] = body[1], groups[2] = body[2];
+            if (pack_gpu_at && code >= pack_gpu_at + 0x200000 && code < pack_gpu_at + 0x400000) { /* a pack's passes (core/pack.c) */
+                const int rc = pack_gpu(code, user, groups, threads);
+                if (rc < 0)
+                    return rc;
+                dispatched = 1;
+                gpu_dispatches++;
+                w = body + count;
+                continue;
+            }
             hz_dispatch(code, user);
             digest_add((const void *)(uintptr_t)(0x200000000ull | user[2]), 0x100);
             dispatched = 1;
@@ -939,6 +964,8 @@ static int gpu_run(const uint32_t *w, const uint32_t *end)
                 const uint32_t cw = ((t->dst[2] & 0x3fff) << 2 | t->dst[1] >> 30) + 1, ch = (t->dst[2] >> 14 & 0x3fff) + 1;
                 if ((t->src[3] & 0x01f00000) == 0x01b00000 && t->src[2] == t->dst[2] && !t->src[4] && !t->dst[4]) {
                     post_passes++; /* POST's copy of the game's frame: display layout to display layout, counted */
+                    if (pack_gpu_at) /* a pack's session (pack_test.h): the one word of a frame its stand-in passes read */
+                        *(uint32_t *)(uintptr_t)(to + 0x40) = *(const uint32_t *)(uintptr_t)(from + 0x40);
                     w = body + count;
                     continue;
                 }
@@ -1021,6 +1048,7 @@ static int gpu_run(const uint32_t *w, const uint32_t *end)
             if (body[0] != 0x407)
                 return -9;
             hz_flush(); /* CS_PARTIAL_FLUSH: every wave so far has finished */
+            pack_flushed();
         } else if (op == 0x49 && count == 7 && body[0] == 0xc52d && body[1] == 0x60000000) {
             /* RELEASE_MEM with the GPU's clock (ng_emit_stamp, the debug build's GPU time): a clock of this stand-in */
             static uint64_t clock;
@@ -1038,6 +1066,7 @@ static int gpu_run(const uint32_t *w, const uint32_t *end)
             if (count != 8 || body[0] != 0x06000115)
                 return -11;
             fsr3_wait();
+            pack_wait();
             hz_barrier(); /* a barrier's wait: what the passes before it wrote is seen from here on */
             const uint64_t fence = *(volatile uint64_t *)(uintptr_t)(body[1] | (uint64_t)body[2] << 32);
             const uint64_t ref = body[3] | (uint64_t)body[4] << 32, mask = body[5] | (uint64_t)body[6] << 32;
@@ -1506,6 +1535,7 @@ static void hdr_print(const char *what, const struct hdr_result *r)
 
 #include "fsr3_test.h"
 #include "inject_text.h" /* the text layer: stats, banner, intro, in SDR and 10-bit, with MOTION, FSR3 and scene changes */
+#include "pack_test.h"   /* the pack generator (its file, in MOTION's place) with a made-up pack */
 
 /* a session with MOTION, as scene_session starts it: the upscaler's blob reports a 96 x 64 motion image each frame.
  * `hz`: the display's rate the core measures (0 = a vblank takes no time). motion_force: the start's force_120hz as the
@@ -2146,6 +2176,11 @@ int main(int argc, char **argv)
     static struct session t;
     EXPECT(hz_start(argv[2]) == 0); /* the shaders' bindings for the group check (tests/host/hazard_test.h) */
     debug_flavour = strstr(argv[2], "/debug/") != NULL;
+    if (getenv("NG_INJECT_ONLY_PACK")) { /* the pack generator's sessions alone: a quick run while working on core/pack.c */
+        pack_tests(&t, argv[1], argv[2]);
+        printf("%s inject_test, the pack generator's sessions alone\n", fails ? "FAILED" : "ok");
+        return fails != 0;
+    }
 
     /* 1. everything right: 100 runs, 100 passes */
     for (nop_extra = 0; nop_extra <= 1; nop_extra++) {
@@ -3554,7 +3589,10 @@ int main(int argc, char **argv)
     /* 10. the text layer: tests/host/inject_text.h */
     text_tests(&t, argv[1], argv[2]);
 
-    /* 10. every group of passes in every session above: nothing read that the group wrote, nothing written beside a
+    /* 11. the pack generator (a file of the user's, in MOTION's place): tests/host/pack_test.h */
+    pack_tests(&t, argv[1], argv[2]);
+
+    /* 12. every group of passes in every session above: nothing read that the group wrote, nothing written beside a
      * pass that uses it (tests/host/hazard_test.h) */
     EXPECT(hz_hazards == 0 && hz_known > 10000);
     if (hz_hazards)

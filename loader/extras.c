@@ -139,6 +139,7 @@ void ng_extras_tick(const struct ng_inject_result *r, const struct ng_sensors *s
         ng_hitch_take(&r->hitch, NG_HITCH_PATH, NG_HITCH_PREV_PATH);
         struct timespec mono;
         clock_gettime(CLOCK_MONOTONIC, &mono);
+        ng_timeline_pack(r->pace_report.pack.generated);
         ng_timeline_take(&r->shared, s, (long long)mono.tv_sec * 1000 + mono.tv_nsec / 1000000);
         if (r->game)
             game_seen = r->game;

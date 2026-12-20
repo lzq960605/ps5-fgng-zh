@@ -130,7 +130,7 @@ const char *ti_banner_text(uint32_t banner)
 
 static const char *gen_name(uint32_t gen)
 {
-    return gen == TI_GEN_MOTION ? "MOTION" : gen == TI_GEN_FSR3 ? "FSR3" : gen == TI_GEN_MIX ? "MIX" : "OFF";
+    return gen == TI_GEN_MOTION ? "MOTION" : gen == TI_GEN_FSR3 ? "FSR3" : gen == TI_GEN_PACK ? "LSFG4" : gen == TI_GEN_MIX ? "MIX" : "OFF";
 }
 
 /* --- frame times --- */

@@ -111,19 +111,32 @@ void ng_desc_storage_image(uint32_t out[8], const struct ng_image *image)
     image_words(out, image);
 }
 
-/* sampler: word 8 address modes (clamp to edge on x, y, z), word 9 the LOD range, word 10 the filter */
+/* sampler: word 8 address modes (x, y, z: three bits each), word 9 the LOD range, word 10 the filter, word 11 the
+ * border's colour type in bits 30-31.
+ * Clamp to edge is 2 in each field. A border is 6 (the AMD register database's SQ_TEX_CLAMP_BORDER), and colour type
+ * 0 is transparent black: a sample outside the image reads 0 in every channel, and a bilinear one at the edge mixes
+ * with it. The driver ps5-mvfg linked made these words for a Vulkan sampler with a border, and its probe sampled
+ * all three colour types on a console; NG's own console test has not run them yet */
 #define SMP_CLAMP      (2u | (2u << 3) | (2u << 6))
+#define SMP_BORDER     (6u | (6u << 3) | (6u << 6))
 #define SMP_LOD_RANGE  0x00fff000u
 #define SMP_NEAREST    0x08000000u
 #define SMP_BILINEAR   0x09500000u
+#define SMP_BORDER_TRANSPARENT_BLACK 0u
+
+void ng_desc_sampled_image_edge(uint32_t out[12], const struct ng_image *image, enum ng_filter filter,
+                                enum ng_edge edge)
+{
+    image_words(out, image);
+    out[8] = edge == NG_EDGE_ZERO ? SMP_BORDER : SMP_CLAMP;
+    out[9] = SMP_LOD_RANGE;
+    out[10] = filter == NG_BILINEAR ? SMP_BILINEAR : SMP_NEAREST;
+    out[11] = SMP_BORDER_TRANSPARENT_BLACK;
+}
 
 void ng_desc_sampled_image(uint32_t out[12], const struct ng_image *image, enum ng_filter filter)
 {
-    image_words(out, image);
-    out[8] = SMP_CLAMP;
-    out[9] = SMP_LOD_RANGE;
-    out[10] = filter == NG_BILINEAR ? SMP_BILINEAR : SMP_NEAREST;
-    out[11] = 0;
+    ng_desc_sampled_image_edge(out, image, filter, NG_EDGE_CLAMP);
 }
 
 /* buffers: address, then (uniform) element size 16 and element count, or (storage) the size in bytes */
@@ -251,8 +264,7 @@ int ng_emit_dispatch_ex(struct ng_words *w, const struct ngs_header *s, uint64_t
             return -1;
         user[s->table_user_word] = (uint32_t)table;
     }
-    /* 5+5+4+4+3+3+(2+user)+4+4+6 registers, 5 dispatch, 2 flush (when asked for) */
-    const uint32_t count = 38u + (s->user_words ? 2u + s->user_words : 0u) + 5u + (partial_flush ? 2u : 0u);
+    const uint32_t count = NG_DISPATCH_WORDS(s->user_words, partial_flush);
     uint32_t *at = take(w, count);
     if (!at)
         return -2;
